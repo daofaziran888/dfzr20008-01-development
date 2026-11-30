@@ -14,12 +14,20 @@ class Store:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
         }
+        # 业务模块固定为种子数据里的 18 个；协调台等内部表（desk_*）不计入模块清单。
+        self._business_modules: list[str] = sorted(self._tables)
 
     def module_names(self) -> list[str]:
-        return sorted(self._tables)
+        return list(self._business_modules)
 
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])
+
+    def ensure_table(self, name: str, seed_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """内部表（如上门协调台的 desk_* 表）按需建表并灌入种子，不算业务模块。"""
+        if name not in self._tables:
+            self._tables[name] = [dict(row) for row in seed_rows]
+        return self._tables[name]
 
     def find(self, module: str, entry_id: int) -> dict[str, Any] | None:
         for row in self.rows(module):

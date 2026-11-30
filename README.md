@@ -11,12 +11,16 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
+│   ├── src/views/VisitDeskView.vue      上门协调台（当天预约入户交接）
 │   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/domain/visit_desk.ts         协调台纯前端业务规则
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/visit_desk.py 上门协调台接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/visit_desk.py 协调台领域逻辑（交接/改派/改约/补洁）
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -68,6 +72,33 @@ npm run dev
 | 服务评价 | `service_eval` | 评价记录 | 评价对象、服务项、评分 |
 | 机构对接 | `agency_link` | 对接记录 | 对接机构、对接事项、经办人员 |
 | 经费使用 | `fund_use` | 支出记录 | 支出项目、金额、支出日期 |
+
+## 上门协调台
+
+`/visit-desk` 是当天的上门协调台，补齐了居家清洁的入户交接视图：
+
+- 按住址呈现当天预约（上门探访 + 居家清洁），分列「即将入户」和「已完成交接」的住户。
+- 清洁员只能领取自己负责的上门任务，领取后拿到入户回执（接手待确认），确认入户后回执生效。
+- 管家可改派、改约：改派后旧负责人不能继续确认入户；改约须关联有效入户回执，
+  结果写回照护计划的 `改约记录`，已入户记录仍按原时段可回查。
+- 已在户内的清洁由实际到场者收尾关单，收尾清单回传后结算下午补洁排班。
+- 下午补洁授权支持「先预约核减」和「等清单签回」两种模式；空档先兑付先得，
+  回传旧单不能占走已经兑付的另一户时段。
+
+接口前缀 `/api/visit-desk`（协调台不是第 19 个业务模块，授权/排班/回执放在 `desk_*` 内部表）：
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/visit-desk?date=&slot=` | 当天协调台视图，可按当前/原时段回查 |
+| `GET /api/visit-desk/supplements?date=` | 补洁看板：授权、排班、空档占用 |
+| `GET /api/visit-desk/receipts/{回执编号}` | 入户回执查询 |
+| `POST /api/visit-desk/claim` | 领取任务，拿到入户回执 |
+| `POST /api/visit-desk/confirm-entry` | 确认入户，回执生效 |
+| `POST /api/visit-desk/reassign` | 管家改派，未确认接手作废 |
+| `POST /api/visit-desk/reschedule` | 改约时段，关联回执并写回照护计划 |
+| `POST /api/visit-desk/close` | 实际到场者收尾关单，回传清单 |
+| `POST /api/visit-desk/supplement-auth` | 登记下午补洁授权 |
+| `POST /api/visit-desk/book-supplement` | 用授权登记补洁排班 |
 
 ## 约定
 
